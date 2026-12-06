@@ -17,6 +17,12 @@ cp assets/icon-512.png "$payload/fluxdm.png"
 cp packaging/fluxdm.desktop packaging/install.sh "$payload/"
 cp crates/app/assets/LICENSE-*.txt "$payload/"
 sh scripts/package-extension.sh "$payload/extension"
+key="${FLUXDM_EXTENSION_KEY:-extension-key.pem}"
+if [ -f "$key" ]; then
+    python3 scripts/make-crx.py "$payload/extension" "$key" "$payload/FluxDM.crx"
+else
+    echo "warning: $key not found, so the extension will not be offered to browsers" >&2
+fi
 chmod 755 "$payload/install.sh"
 tar -C "$work" -czf "dist/FluxDM-$version-linux-$arch.tar.gz" "$(basename "$payload")"
 
@@ -25,6 +31,7 @@ mkdir -p "$deb/DEBIAN" "$deb/usr/lib/fluxdm" "$deb/usr/bin" \
     "$deb/usr/share/applications" "$deb/usr/share/icons/hicolor/512x512/apps" "$deb/usr/share/doc/fluxdm"
 cp "$payload/fluxdm" "$payload/fluxdm-host" "$deb/usr/lib/fluxdm/"
 cp -R "$payload/extension" "$deb/usr/lib/fluxdm/"
+[ ! -f "$payload/FluxDM.crx" ] || cp "$payload/FluxDM.crx" "$deb/usr/lib/fluxdm/"
 cp "$payload"/LICENSE-*.txt "$deb/usr/share/doc/fluxdm/"
 ln -s ../lib/fluxdm/fluxdm "$deb/usr/bin/fluxdm"
 ln -s ../lib/fluxdm/fluxdm-host "$deb/usr/bin/fluxdm-host"
