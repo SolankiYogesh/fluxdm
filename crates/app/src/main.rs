@@ -11,6 +11,10 @@ mod lookup;
 mod notify;
 mod popup;
 mod theme;
+#[cfg(not(target_os = "linux"))]
+mod tray;
+#[cfg(target_os = "linux")]
+#[path = "tray_stub.rs"]
 mod tray;
 mod views;
 mod welcome;
