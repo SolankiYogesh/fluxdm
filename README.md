@@ -43,8 +43,7 @@ No accounts, trials, licence keys, adverts or telemetry.
 
 Paste a link and FluxDM looks up the **file name, size and destination folder**,
 and shows whether the download can be resumed. The same details appear when a
-download arrives from your browser or clipboard. You can change the name and
-folder before starting.
+download arrives from your browser or clipboard, in a **New download** window.
 
 ### Bulk and automatic capture
 
@@ -84,7 +83,7 @@ the install script creates.
   </tr>
   <tr>
     <td><img src="docs/images/add.png" alt="Add download dialog"><br><div align="center"><b>Add a download</b></div></td>
-    <td><img src="docs/images/browser.png" alt="Confirmation for a download from the browser"><br><div align="center"><b>Browser capture</b></div></td>
+    <td><img src="docs/images/browser.png" alt="New download window for a file captured from the browser"><br><div align="center"><b>Browser capture</b></div></td>
   </tr>
   <tr>
     <td><img src="docs/images/settings.png" alt="Settings dialog"><br><div align="center"><b>Settings and scheduler</b></div></td>
@@ -172,7 +171,7 @@ Edge, and on macOS and Linux also for Brave, Chromium and Vivaldi.
 
 | Action | What happens |
 |---|---|
-| Click a file link | FluxDM takes over the download |
+| Click a file link | FluxDM takes over and opens its **New download** window |
 | <kbd>Alt</kbd> + click | The browser keeps that download |
 | Right-click a link | **Download with FluxDM** |
 | Right-click a page or selection | Pick all or selected links |
@@ -181,6 +180,10 @@ Edge, and on macOS and Linux also for Brave, Chromium and Vivaldi.
 Capture is decided by file extension or the server's file type. In the popup you
 can capture every download, set a minimum size or exclude sites. If the app can't
 accept a download, the browser keeps it.
+
+The **New download** window floats above other windows and opens even when
+FluxDM is minimized. If FluxDM isn't running, the extension starts it. To skip
+the window, turn off **Ask before browser downloads** in Settings.
 
 ## Usage
 

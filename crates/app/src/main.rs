@@ -8,6 +8,7 @@ mod dialogs;
 mod format;
 mod lookup;
 mod notify;
+mod popup;
 mod theme;
 mod views;
 
@@ -52,13 +53,18 @@ struct App {
     new_url: String,
     message: String,
     logo: egui::TextureHandle,
-    offer_lookup: lookup::Lookup,
+    popup: popup::Popup,
     notices: Arc<notify::Center>,
 }
 
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         ctx.request_repaint_after(Duration::from_millis(300));
+        // A covered or minimised window is not drawn, and the new-download
+        // window can only be opened while drawing.
+        if self.popup.needs_drawing(&self.manager) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaintWhileHidden);
+        }
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
@@ -80,15 +86,9 @@ impl eframe::App for App {
         if self.delete.as_mut().is_some_and(|f| !f.show(&ctx, &self.manager)) {
             self.delete = None;
         }
-        if self.add.is_none() && self.bulk.is_none() && self.options.is_none() && self.delete.is_none() {
-            dialogs::confirm_browser(&ctx, &self.manager, &self.runtime, &mut self.offer_lookup);
-        }
+        self.popup.show(&ctx, &self.manager, &self.runtime);
         // Cards wait until no dialog is open, so they never cover its buttons.
-        let dialog_open = self.add.is_some()
-            || self.bulk.is_some()
-            || self.options.is_some()
-            || self.delete.is_some()
-            || self.manager.pending().is_some();
+        let dialog_open = self.add.is_some() || self.bulk.is_some() || self.options.is_some() || self.delete.is_some();
         if !dialog_open {
             self.notices.show_cards(&ctx);
         }
@@ -132,11 +132,15 @@ fn main() -> anyhow::Result<()> {
         options,
         Box::new(move |cc| {
             theme::install(&cc.egui_ctx);
-            let ctx = cc.egui_ctx.clone();
+            let (ctx, offers) = (cc.egui_ctx.clone(), manager.clone());
             let notify = Arc::new(move || {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
-                ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-                ctx.request_repaint();
+                // An offer gets its own window; anything added without asking
+                // brings the main window forward so it can be seen.
+                if offers.pending().is_none() {
+                    ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Minimized(false));
+                    ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Focus);
+                }
+                ctx.request_repaint_of(egui::ViewportId::ROOT);
             });
             handle.block_on(ipc::serve(manager.clone(), notify.clone()))?;
             clipboard::watch(manager.clone(), notify);
@@ -150,7 +154,7 @@ fn main() -> anyhow::Result<()> {
             );
             Ok(Box::new(App {
                 logo,
-                offer_lookup: Default::default(),
+                popup: Default::default(),
                 notices,
                 manager,
                 filter: Filter::All,

@@ -199,51 +199,6 @@ impl AddForm {
     }
 }
 
-/// Ask before taking a download sent by the browser.
-pub fn confirm_browser(
-    ctx: &egui::Context,
-    manager: &Manager,
-    runtime: &tokio::runtime::Handle,
-    lookup: &mut Lookup,
-) {
-    let pending = manager.pending();
-    lookup.update(ctx, manager, runtime, pending.as_ref().map(|(r, _)| r.clone()));
-    let Some((req, waiting)) = pending else { return };
-    // The browser's suggested name wins, exactly as it does when downloading.
-    let name = lookup
-        .info()
-        .map_or_else(|| naming::guess_name(req.filename.as_deref(), None, &req.url), |i| i.name.clone());
-    let folder = req.dir.clone().unwrap_or_else(|| preview::folder_for(&manager.settings(), &name));
-    let dismissed = theme::dialog(ctx, "browser", "Download from browser", "", 500.0, |ui| {
-        ui.add(egui::Label::new(theme::muted(&req.url)).truncate()).on_hover_text(&req.url);
-        lookup.card(ui, &name, &folder);
-        if waiting > 1 {
-            ui.label(theme::muted(format!("{} more waiting", waiting - 1)));
-        }
-        ui.add_space(6.0);
-        ui.horizontal(|ui| {
-            let now = theme::button(ui, Kind::Primary, icon::DOWNLOAD, "Start download").clicked();
-            let later = theme::button(ui, Kind::Outline, icon::CLOCK, "Later").clicked();
-            let all = waiting > 1 && theme::button(ui, Kind::Outline, icon::LAYERS, "Start all").clicked();
-            let skip = theme::button(ui, Kind::Ghost, "", "Cancel").clicked();
-            if now || later {
-                if let Some(r) = manager.take_pending() {
-                    let _ = manager.add(r, now);
-                }
-            } else if skip {
-                manager.take_pending();
-            } else if all {
-                while let Some(r) = manager.take_pending() {
-                    let _ = manager.add(r, true);
-                }
-            }
-        });
-    });
-    if dismissed {
-        manager.take_pending();
-    }
-}
-
 pub struct Options {
     draft: Settings,
     folder: String,
