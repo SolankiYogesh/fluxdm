@@ -3,7 +3,7 @@
 use anyhow::{Context, Result};
 use std::path::PathBuf;
 
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 const LABEL: &str = "local.fluxdm.app";
 
 fn exe() -> Result<PathBuf> {
