@@ -78,7 +78,7 @@ impl Lookup {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 5.0;
             ui.horizontal(|ui| {
-                ui.label(theme::glyph(icon::for_category(naming::category(name)), 22.0, theme::BLUE));
+                ui.label(theme::glyph(icon::for_category(naming::category(name)), 22.0, theme::MUTED_FG));
                 ui.add(egui::Label::new(RichText::new(name).font(theme::semibold(14.0))).truncate());
             });
             ui.horizontal(|ui| {
@@ -94,14 +94,14 @@ impl Lookup {
                         None => "Size not given by server".into(),
                     };
                     theme::badge(ui, &size, theme::FOREGROUND);
-                    theme::badge(ui, naming::category(name), theme::BLUE);
+                    theme::badge(ui, naming::category(name), theme::MUTED_FG);
                     match info.resumable {
                         Some(true) => theme::badge(ui, "Resumable", theme::GREEN),
                         Some(false) => theme::badge(ui, "Cannot resume", theme::AMBER),
                         None => {}
                     }
                 } else {
-                    theme::badge(ui, naming::category(name), theme::BLUE);
+                    theme::badge(ui, naming::category(name), theme::MUTED_FG);
                 }
             });
             ui.horizontal(|ui| {

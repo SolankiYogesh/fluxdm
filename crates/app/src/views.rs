@@ -19,7 +19,7 @@ fn status_badge(t: &Task) -> (&'static str, Color32) {
 
 /// One bar for the whole file with each segment's downloaded part filled in.
 fn segment_bar(ui: &mut egui::Ui, t: &Task) {
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 14.0), egui::Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 16.0), egui::Sense::hover());
     let painter = ui.painter().with_clip_rect(rect);
     painter.rect_filled(rect, 4.0, theme::ACCENT);
     let fill = status_badge(t).1;
@@ -47,7 +47,7 @@ fn segment_bar(ui: &mut egui::Ui, t: &Task) {
 }
 
 fn nav_item(ui: &mut egui::Ui, selected: bool, glyph: &str, label: &str, count: usize) -> bool {
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), egui::Sense::click());
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), egui::Sense::click());
     response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
     let lit = selected || response.hovered() || response.has_focus();
     let color = if lit { theme::FOREGROUND } else { theme::MUTED_FG };
@@ -73,17 +73,12 @@ fn nav_item(ui: &mut egui::Ui, selected: bool, glyph: &str, label: &str, count: 
     response.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
 
-fn stat(ui: &mut egui::Ui, glyph: &str, label: &str, value: String, tint: Color32) {
+fn stat(ui: &mut egui::Ui, label: &str, value: String) {
     theme::card().show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.spacing_mut().item_spacing.y = 3.0;
-        ui.horizontal(|ui| {
-            ui.label(theme::muted(label));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(theme::glyph(glyph, 15.0, tint));
-            });
-        });
-        ui.label(RichText::new(value).font(theme::semibold(21.0)));
+        ui.spacing_mut().item_spacing.y = 4.0;
+        ui.label(theme::muted(label));
+        ui.label(RichText::new(value).font(theme::mono(21.0)));
     });
 }
 
@@ -138,9 +133,9 @@ impl App {
     }
 
     fn sidebar(&mut self, ui: &mut egui::Ui, views: &[TaskView]) {
-        ui.spacing_mut().item_spacing.y = 3.0;
+        ui.spacing_mut().item_spacing.y = 4.0;
         ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 10.0;
+            ui.spacing_mut().item_spacing.x = 12.0;
             ui.add(egui::Image::new((self.logo.id(), vec2(34.0, 34.0))));
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
@@ -204,10 +199,10 @@ impl App {
         let count = |s: Status| views.iter().filter(|v| v.task.status == s).count();
         let done: u64 = views.iter().filter(|v| v.task.status == Status::Completed).map(|v| v.task.downloaded()).sum();
         ui.columns(4, |c| {
-            stat(&mut c[0], icon::GAUGE, "Total speed", format!("{}/s", format::bytes(speed as u64)), theme::BLUE);
-            stat(&mut c[1], icon::ACTIVITY, "Active", count(Status::Downloading).to_string(), theme::BLUE);
-            stat(&mut c[2], icon::CLOCK, "Queued", count(Status::Queued).to_string(), theme::AMBER);
-            stat(&mut c[3], icon::DONE, "Downloaded", format::bytes(done), theme::GREEN);
+            stat(&mut c[0], "Total speed", format!("{}/s", format::bytes(speed as u64)));
+            stat(&mut c[1], "Active", count(Status::Downloading).to_string());
+            stat(&mut c[2], "Queued", count(Status::Queued).to_string());
+            stat(&mut c[3], "Downloaded", format::bytes(done));
         });
     }
 
@@ -220,7 +215,7 @@ impl App {
             if any {
                 ui.label(RichText::new(format!("{} selected", self.selected.len())).font(theme::medium(13.0)));
             } else {
-                ui.label(theme::muted(format!("{shown} item(s)")));
+                ui.label(theme::muted(if shown == 1 { "1 item".to_string() } else { format!("{shown} items") }));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if theme::button(ui, Kind::Ghost, icon::PAUSE, "Pause all").clicked() {
@@ -316,7 +311,7 @@ impl App {
                     });
                     row.col(|ui| line(ui, number(t.total.map_or_else(|| "—".into(), format::bytes))));
                     row.col(|ui| {
-                        theme::badge(ui, label, color);
+                        theme::status(ui, label, color);
                         if t.status != Status::Completed {
                             if let Some(f) = t.fraction() {
                                 ui.vertical(|ui| {
@@ -373,7 +368,7 @@ impl App {
         let (label, color) = status_badge(t);
         let mut close = false;
         ui.horizontal(|ui| {
-            theme::badge(ui, label, color);
+            theme::status(ui, label, color);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 close = theme::icon_button(ui, Kind::Ghost, icon::CLOSE, "Close details").clicked();
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -384,7 +379,8 @@ impl App {
         let size = t.total.map_or_else(|| "unknown size".into(), format::bytes);
         let mut facts = vec![format!("{} of {size}", format::bytes(t.downloaded()))];
         if t.status == Status::Downloading {
-            facts.push(format!("{} connection(s)", t.segments.active_count().max(usize::from(t.parts_total > 0))));
+            let n = t.segments.active_count().max(usize::from(t.parts_total > 0));
+            facts.push(if n == 1 { "1 connection".to_string() } else { format!("{n} connections") });
         }
         if t.parts_total > 0 {
             facts.push(format!("{} / {} stream parts", t.parts_done, t.parts_total));
@@ -421,7 +417,7 @@ impl App {
             }
             if theme::button(ui, Kind::Outline, icon::COPY, "Copy address").clicked() {
                 ui.ctx().copy_text(t.req.url.clone());
-                self.message = "Address copied.".into();
+                self.message = "Address copied".into();
             }
             if theme::button(ui, Kind::Outline, icon::RESTART, "Restart").on_hover_text("Discard progress and download again").clicked() {
                 self.manager.restart(t.id);
@@ -441,7 +437,7 @@ impl App {
                     self.message = match self.manager.set_url(t.id, self.new_url.trim()) {
                         Ok(()) => {
                             self.new_url.clear();
-                            "Address updated. Press Resume.".into()
+                            "Address updated, press Resume".into()
                         }
                         Err(e) => e.to_string(),
                     };

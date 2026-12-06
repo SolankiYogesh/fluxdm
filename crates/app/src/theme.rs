@@ -15,14 +15,14 @@ pub const FOREGROUND: Color32 = Color32::from_rgb(250, 250, 250);
 pub const MUTED_FG: Color32 = Color32::from_rgb(161, 161, 170);
 pub const PRIMARY: Color32 = FOREGROUND;
 pub const PRIMARY_FG: Color32 = Color32::from_rgb(24, 24, 27);
-pub const BLUE: Color32 = Color32::from_rgb(96, 165, 250);
-pub const GREEN: Color32 = Color32::from_rgb(74, 222, 128);
-pub const AMBER: Color32 = Color32::from_rgb(251, 191, 36);
-pub const RED: Color32 = Color32::from_rgb(248, 113, 113);
+pub const BLUE: Color32 = Color32::from_rgb(110, 168, 230);
+pub const GREEN: Color32 = Color32::from_rgb(98, 190, 140);
+pub const AMBER: Color32 = Color32::from_rgb(222, 178, 84);
+pub const RED: Color32 = Color32::from_rgb(226, 120, 120);
 
 pub const RADIUS: u8 = 8;
 pub const CARD_RADIUS: u8 = 12;
-pub const CONTROL_HEIGHT: f32 = 34.0;
+pub const CONTROL_HEIGHT: f32 = 36.0;
 
 /// Lucide glyphs.
 pub mod icon {
@@ -45,7 +45,6 @@ pub mod icon {
     pub const LAYERS: &str = "\u{e529}";
     pub const DONE: &str = "\u{e226}";
     pub const CLOCK: &str = "\u{e087}";
-    pub const GAUGE: &str = "\u{e1bf}";
     pub const CLOSE: &str = "\u{e1b2}";
     pub const COPY: &str = "\u{e09e}";
     pub const RESTART: &str = "\u{e148}";
@@ -274,20 +273,24 @@ pub fn wide_button(ui: &mut egui::Ui, kind: Kind, icon: &str, label: &str, width
     button_raw(ui, kind, icon, label, "", width)
 }
 
-/// A small rounded status label. Meaning is carried by the text, not only colour.
+/// A quiet neutral chip. Colour only tints the text, never the surface.
 pub fn badge(ui: &mut egui::Ui, text: &str, color: Color32) {
     let galley = ui.painter().layout_no_wrap(text.to_string(), medium(11.5), color);
-    let (rect, response) = ui.allocate_exact_size(vec2(galley.size().x + 18.0, 21.0), egui::Sense::hover());
+    let (rect, response) = ui.allocate_exact_size(vec2(galley.size().x + 16.0, 20.0), egui::Sense::hover());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
-    ui.painter().rect(
-        rect,
-        10.5,
-        color.gamma_multiply(0.13),
-        Stroke::new(1.0, color.gamma_multiply(0.35)),
-        egui::StrokeKind::Inside,
-    );
+    ui.painter().rect(rect, 6.0, MUTED, Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
     let at = rect.center() - galley.size() / 2.0;
     ui.painter().galley(at, galley, color);
+}
+
+/// A status as a small dot and quiet text. Meaning is carried by the text, the
+/// dot only adds a hint of colour.
+pub fn status(ui: &mut egui::Ui, text: &str, color: Color32) {
+    let galley = ui.painter().layout_no_wrap(text.to_string(), regular(12.5), MUTED_FG);
+    let (rect, response) = ui.allocate_exact_size(vec2(galley.size().x + 16.0, 20.0), egui::Sense::hover());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
+    ui.painter().circle_filled(egui::pos2(rect.left() + 3.0, rect.center().y), 3.0, color);
+    ui.painter().galley(egui::pos2(rect.left() + 16.0, rect.center().y - galley.size().y / 2.0), galley, MUTED_FG);
 }
 
 pub fn progress(ui: &mut egui::Ui, fraction: f32, color: Color32, width: f32) {
@@ -305,7 +308,7 @@ pub fn card() -> egui::Frame {
         .fill(CARD)
         .stroke(Stroke::new(1.0, BORDER))
         .corner_radius(CARD_RADIUS)
-        .inner_margin(Margin::same(14))
+        .inner_margin(Margin::same(16))
 }
 
 pub fn input<'a>(value: &'a mut String, hint: &str) -> egui::TextEdit<'a> {
