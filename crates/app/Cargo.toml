@@ -20,6 +20,7 @@ open = "5.4.5"
 rfd = "0.18.0"
 serde_json = "1.0.154"
 tokio = "1.54.1"
+tray-icon = "0.28.0"
 url = "2.5.9"
 
 [build-dependencies]

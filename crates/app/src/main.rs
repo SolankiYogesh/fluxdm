@@ -2,6 +2,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod autostart;
 mod bulk;
 mod clipboard;
 mod dialogs;
@@ -10,7 +11,9 @@ mod lookup;
 mod notify;
 mod popup;
 mod theme;
+mod tray;
 mod views;
+mod welcome;
 
 use dialogs::{AddForm, DeleteConfirm, Options};
 use eframe::egui;
@@ -55,15 +58,47 @@ struct App {
     logo: egui::TextureHandle,
     popup: popup::Popup,
     notices: Arc<notify::Center>,
+    tray: Option<tray::Tray>,
+    welcome: Option<welcome::Welcome>,
+    quitting: bool,
+    hidden: bool,
 }
 
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         ctx.request_repaint_after(Duration::from_millis(300));
-        // A covered or minimised window is not drawn, and the new-download
-        // window can only be opened while drawing.
-        if self.popup.needs_drawing(&self.manager) {
+        // A covered, minimised or hidden window is not drawn, and the
+        // new-download window can only be opened while drawing.
+        if self.hidden || self.popup.needs_drawing(&self.manager) {
             ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaintWhileHidden);
+        }
+        // Closing the window leaves FluxDM running in the menu bar.
+        if ctx.input(|i| i.viewport().close_requested()) && !self.quitting && self.tray.is_some() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            self.hidden = true;
+        }
+        let actions = self.tray.as_ref().map(tray::Tray::poll).unwrap_or_default();
+        for action in actions {
+            match action {
+                tray::Action::Open => {
+                    self.hidden = false;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                }
+                tray::Action::StartQueue => self.manager.resume_all(),
+                tray::Action::PauseAll => self.manager.pause_all(),
+                tray::Action::Login => {
+                    if let Some(problem) = self.tray.as_ref().and_then(tray::Tray::apply_login) {
+                        self.message = problem;
+                    }
+                }
+                tray::Action::Quit => {
+                    self.quitting = true;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            }
         }
     }
 
@@ -87,6 +122,16 @@ impl eframe::App for App {
             self.delete = None;
         }
         self.popup.show(&ctx, &self.manager, &self.runtime);
+        if self.welcome.as_mut().is_some_and(|w| {
+            !w.show(&ctx, |on| {
+                if let Some(t) = &self.tray {
+                    t.sync_login(on);
+                }
+            })
+        }) {
+        } else {
+            self.welcome = None;
+        }
         // Cards wait until no dialog is open, so they never cover its buttons.
         let dialog_open = self.add.is_some() || self.bulk.is_some() || self.options.is_some() || self.delete.is_some();
         if !dialog_open {
@@ -105,6 +150,8 @@ fn main() -> anyhow::Result<()> {
         eprintln!("FluxDM is already running.");
         return Ok(());
     }
+    // Started by the login item or the browser helper: no window until asked.
+    let background = std::env::args().any(|a| a == "--background");
     let runtime = tokio::runtime::Runtime::new()?;
     let manager = Manager::open(data_dir, runtime.handle().clone())?;
 
@@ -122,6 +169,7 @@ fn main() -> anyhow::Result<()> {
             .with_title("FluxDM")
             .with_app_id("fluxdm")
             .with_icon(Arc::new(eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png"))?))
+            .with_visible(!background)
             .with_inner_size([1180.0, 720.0])
             .with_min_inner_size([900.0, 560.0]),
         ..Default::default()
@@ -137,7 +185,8 @@ fn main() -> anyhow::Result<()> {
                 // An offer gets its own window; anything added without asking
                 // brings the main window forward so it can be seen.
                 if offers.pending().is_none() {
-                    ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Minimized(false));
+                    ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Visible(true));
+                ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Minimized(false));
                     ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Focus);
                 }
                 ctx.request_repaint_of(egui::ViewportId::ROOT);
@@ -152,7 +201,19 @@ fn main() -> anyhow::Result<()> {
                 egui::ColorImage::from_rgba_unmultiplied([icon.width as usize, icon.height as usize], &icon.rgba),
                 egui::TextureOptions { mipmap_mode: Some(egui::TextureFilter::Linear), ..egui::TextureOptions::LINEAR },
             );
+            let tray = match tray::Tray::new(&cc.egui_ctx, include_bytes!("../assets/icon.png")) {
+                Ok(t) => Some(t),
+                Err(e) => {
+                    eprintln!("menu bar icon unavailable: {e}");
+                    None
+                }
+            };
+            let welcome = if background { None } else { welcome::Welcome::first_run(manager.data_dir()) };
             Ok(Box::new(App {
+                tray,
+                welcome,
+                quitting: false,
+                hidden: background,
                 logo,
                 popup: Default::default(),
                 notices,

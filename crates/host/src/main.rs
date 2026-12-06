@@ -51,6 +51,7 @@ fn launch_app() -> Result<()> {
     let app = std::env::current_exe()?.with_file_name(name);
     // The helper's stdio belongs to the browser and must not be inherited.
     std::process::Command::new(&app)
+        .arg("--background")
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
