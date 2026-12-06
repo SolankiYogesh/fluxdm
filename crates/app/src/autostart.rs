@@ -42,7 +42,9 @@ fn entry(exe: &std::path::Path) -> String {
     }
 }
 
+/// Only the tray asks, and Linux has no tray yet.
 #[cfg(unix)]
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub fn is_enabled() -> bool {
     entry_path().is_ok_and(|p| p.is_file())
 }
