@@ -293,6 +293,20 @@ pub fn status(ui: &mut egui::Ui, text: &str, color: Color32) {
     ui.painter().galley(egui::pos2(rect.left() + 16.0, rect.center().y - galley.size().y / 2.0), galley, MUTED_FG);
 }
 
+/// A row in a context menu: icon, label and a surface step on hover.
+pub fn menu_item(ui: &mut egui::Ui, glyph: &str, label: &str, danger: bool) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), egui::Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+    let (text, tint) = if danger { (RED, RED) } else { (FOREGROUND, MUTED_FG) };
+    if response.hovered() || response.has_focus() {
+        ui.painter().rect_filled(rect, 6.0, ACCENT);
+    }
+    let y = rect.center().y;
+    ui.painter().text(egui::pos2(rect.left() + 10.0, y), egui::Align2::LEFT_CENTER, glyph, icon_font(15.0), tint);
+    ui.painter().text(egui::pos2(rect.left() + 34.0, y), egui::Align2::LEFT_CENTER, label, medium(13.0), text);
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
 pub fn progress(ui: &mut egui::Ui, fraction: f32, color: Color32, width: f32) {
     let (rect, _) = ui.allocate_exact_size(vec2(width, 6.0), egui::Sense::hover());
     ui.painter().rect_filled(rect, 3.0, ACCENT);

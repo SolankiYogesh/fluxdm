@@ -269,6 +269,7 @@ impl App {
     fn table(&mut self, ui: &mut egui::Ui, rows: &[&TaskView]) {
         let selected = &mut self.selected;
         let manager = &self.manager;
+        let mut remove: Option<DeleteConfirm> = None;
         // Row highlight comes from the selection and hover colours.
         ui.visuals_mut().widgets.hovered.bg_fill = theme::MUTED;
         ui.visuals_mut().selection.bg_fill = theme::ACCENT;
@@ -353,8 +354,67 @@ impl App {
                             _ => manager.resume(t.id),
                         }
                     }
+                    // A right click never changes the selection, so it does not
+                    // open the details panel. The menu acts on the selection when
+                    // the row is part of it, otherwise on this row alone.
+                    response.context_menu(|ui| {
+                        ui.set_width(168.0);
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        let ids: Vec<u64> = if selected.contains(&t.id) { selected.iter().copied().collect() } else { vec![t.id] };
+                        let many = ids.len() > 1;
+                        let busy = matches!(t.status, Status::Downloading | Status::Queued);
+                        let path = t.final_path().filter(|_| t.status == Status::Completed && !many);
+                        if let Some(p) = path {
+                            if theme::menu_item(ui, icon::OPEN, "Open file", false).clicked() {
+                                let _ = open::that_detached(p);
+                                ui.close();
+                            }
+                        }
+                        if let Some(dir) = t.dir.as_ref().filter(|_| !many) {
+                            if theme::menu_item(ui, icon::FOLDER_OPEN, "Open folder", false).clicked() {
+                                let _ = open::that_detached(dir);
+                                ui.close();
+                            }
+                        }
+                        if t.status != Status::Completed {
+                            let (glyph, label) = if busy { (icon::PAUSE, "Pause") } else { (icon::PLAY, "Resume") };
+                            let label = if many { format!("{label} {} items", ids.len()) } else { label.to_string() };
+                            if theme::menu_item(ui, glyph, &label, false).clicked() {
+                                ids.iter().for_each(|&id| if busy { manager.pause(id) } else { manager.resume(id) });
+                                ui.close();
+                            }
+                        }
+                        if theme::menu_item(ui, icon::RESTART, "Restart", false).clicked() {
+                            ids.iter().for_each(|&id| manager.restart(id));
+                            ui.close();
+                        }
+                        if !many && theme::menu_item(ui, icon::COPY, "Copy address", false).clicked() {
+                            ui.ctx().copy_text(t.req.url.clone());
+                            ui.close();
+                        }
+                        ui.add_space(2.0);
+                        ui.separator();
+                        ui.add_space(2.0);
+                        let n = ids.len();
+                        let (from_list, with_file) = if many {
+                            (format!("Remove {n} from list"), format!("Delete {n} with files"))
+                        } else {
+                            ("Remove from list".to_string(), "Delete with file".to_string())
+                        };
+                        if theme::menu_item(ui, icon::CLOSE, &from_list, false).clicked() {
+                            remove = Some(DeleteConfirm { ids: ids.clone(), delete_files: false });
+                            ui.close();
+                        }
+                        if theme::menu_item(ui, icon::TRASH, &with_file, true).clicked() {
+                            remove = Some(DeleteConfirm { ids, delete_files: true });
+                            ui.close();
+                        }
+                    });
                 });
             });
+        if remove.is_some() {
+            self.delete = remove;
+        }
     }
 
     fn open_path(&mut self, path: &std::path::Path) {
